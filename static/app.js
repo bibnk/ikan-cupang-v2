@@ -29,6 +29,7 @@
 
     var statLive = document.getElementById("stat-live");
     var statNoemail = document.getElementById("stat-noemail");
+    var statLimit = document.getElementById("stat-limit");
     var statDie = document.getElementById("stat-die");
     var statUnreg = document.getElementById("stat-unreg");
     var statSkipped = document.getElementById("stat-skipped");
@@ -351,6 +352,7 @@
         progressDetail.textContent = d.checked + " / " + d.total + " akun";
         statLive.textContent = d.live;
         statNoemail.textContent = d.noemail;
+        statLimit.textContent = d.limit || 0;
         statDie.textContent = d.die;
         statUnreg.textContent = d.unreg;
         statSkipped.textContent = d.skipped;
@@ -376,6 +378,7 @@
         enableDownloadLink("live", d.live > 0);
         enableDownloadLink("already", (d.already || 0) > 0);
         enableDownloadLink("noemail", d.noemail > 0);
+        enableDownloadLink("limit", (d.limit || 0) > 0);
         enableDownloadLink("die", d.die > 0);
         enableDownloadLink("unreg", d.unreg > 0);
         enableDownloadLink("domain_skipped", d.skipped > 0);
@@ -1119,6 +1122,7 @@
         saveJobId(null);
         enableDownloadLink("live", d.live > 0);
         enableDownloadLink("noemail", d.noemail > 0);
+        enableDownloadLink("limit", (d.limit || 0) > 0);
         enableDownloadLink("die", d.die > 0);
         enableDownloadLink("unreg", d.unreg > 0);
         enableDownloadLink("domain_skipped", d.skipped > 0);

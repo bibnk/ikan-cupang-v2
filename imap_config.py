@@ -143,16 +143,13 @@ def lookup_imap_config(domain, extra_configs=None):
     """
     Cari IMAP config untuk domain dengan fallback ke parent domain.
     """
-    if is_unusable_domain(domain):
-        return None
-
     configs = DEFAULT_IMAP_CONFIG
 
     def _valid(c):
         if not c or not isinstance(c, dict):
             return None
-        srv = str(c.get("server", "")).lower()
-        if any(kw in srv for kw in DISALLOWED_MX_KEYWORDS):
+        srv = str(c.get("server", "")).strip()
+        if not srv:
             return None
         return c
 
@@ -166,7 +163,7 @@ def lookup_imap_config(domain, extra_configs=None):
             return cfg
 
     parent = _get_parent_domain(domain)
-    if parent and not is_unusable_domain(parent):
+    if parent:
         cfg = _valid(configs.get(parent))
         if cfg:
             return cfg
@@ -176,7 +173,7 @@ def lookup_imap_config(domain, extra_configs=None):
                 return cfg
 
         grandparent = _get_parent_domain(parent)
-        if grandparent and not is_unusable_domain(grandparent):
+        if grandparent:
             cfg = _valid(configs.get(grandparent))
             if cfg:
                 return cfg
@@ -422,7 +419,7 @@ def is_unusable_domain(domain):
     if not domain:
         return False
     d = domain.lower().strip()
-    return d in DEFAULT_IMAP_UNUSABLE or d in load_imap_unusable()
+    return not lookup_imap_config(d) and (d in DEFAULT_IMAP_UNUSABLE or d in load_imap_unusable())
 
 
 def save_master_unusable_domains(domains):

@@ -157,7 +157,7 @@ class LoopDeleteJob:
             mail.login(self.email_address, self.password)
         except Exception as e:
             with self.lock:
-                self.error = f"Login gagal: {e}"
+                self.error = "Limit: timeout koneksi IMAP. Coba lagi nanti." if isinstance(e, TimeoutError) else f"Login gagal: {e}"
             return 0
 
         since_date = (datetime.now() - timedelta(days=3650)).strftime('%d-%b-%Y')
@@ -203,7 +203,7 @@ class LoopDeleteJob:
 
         except Exception as e:
             with self.lock:
-                self.error = f"Error siklus: {e}"
+                self.error = "Limit: timeout koneksi IMAP. Coba lagi nanti." if isinstance(e, TimeoutError) else f"Error siklus: {e}"
         finally:
             try:
                 mail.logout()

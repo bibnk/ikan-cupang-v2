@@ -916,6 +916,7 @@ class ImapChecker:
         # Result files
         self.live_file = os.path.join(self.results_dir, "live.txt")
         self.noemail_file = os.path.join(self.results_dir, "noemail.txt")
+        self.limit_file = os.path.join(self.results_dir, "limit.txt")
         self.die_file = os.path.join(self.results_dir, "die.txt")
         self.unreg_file = os.path.join(self.results_dir, "unreg.txt")
         self.unreg_accounts_file = os.path.join(self.results_dir, "unreg_accounts.txt")
@@ -925,6 +926,7 @@ class ImapChecker:
         # Locks
         self.live_lock = threading.Lock()
         self.noemail_lock = threading.Lock()
+        self.limit_lock = threading.Lock()
         self.die_lock = threading.Lock()
         self.unreg_lock = threading.Lock()
         self.unreg_accounts_lock = threading.Lock()
@@ -979,6 +981,7 @@ class ImapChecker:
         self.checked = 0
         self.live_count = 0
         self.noemail_count = 0
+        self.limit_count = 0
         self.die_count = 0
         self.unreg_count = 0
         self.skipped_count = 0
@@ -1134,6 +1137,11 @@ class ImapChecker:
             with open(self.noemail_file, 'a', encoding='utf-8') as f:
                 f.write(f"{email_addr}:{password}\n")
 
+    def _write_limit(self, email_addr, password):
+        with self.limit_lock:
+            with open(self.limit_file, "a", encoding="utf-8") as f:
+                f.write(f"{email_addr}:{password}\n")
+
     def _write_die(self, email_addr, password):
         with self.die_lock:
             with open(self.die_file, 'a', encoding='utf-8') as f:
@@ -1163,6 +1171,8 @@ class ImapChecker:
                 self.live_count += 1
             elif category == "noemail":
                 self.noemail_count += 1
+            elif category == "limit":
+                self.limit_count += 1
             elif category == "die":
                 self.die_count += 1
             elif category == "unreg":
@@ -1182,6 +1192,7 @@ class ImapChecker:
                 "percentage": round(pct, 1),
                 "live": self.live_count,
                 "noemail": self.noemail_count,
+                "limit": self.limit_count,
                 "die": self.die_count,
                 "unreg": self.unreg_count,
                 "skipped": self.skipped_count,
@@ -1392,7 +1403,8 @@ class ImapChecker:
                 continue
 
             # Check if domain is known unusable (dead / oauth / gateway)
-            if domain in self.unusable_domains:
+            imap_cfg = lookup_imap_config(domain, extra_configs=self.imap_success_config)
+            if domain in self.unusable_domains and not imap_cfg:
                 self._write_domain_skip(email_addr, password)
                 self._update_progress("skipped")
                 queue.task_done()
@@ -1437,6 +1449,8 @@ class ImapChecker:
                 try:
                     mail_conn = try_connect(imap_cfg)
                     self._update_imap_config(domain, imap_cfg)
+                except (TimeoutError, imaplib.IMAP4.error):
+                    raise
                 except Exception:
                     fallback = self._try_imap_variants(domain, email_addr, password, proxy=proxy)
                     if not fallback:
@@ -1575,6 +1589,9 @@ class ImapChecker:
                     self._update_progress("noemail")
 
                 mail_conn.logout()
+            except TimeoutError:
+                self._write_limit(email_addr, password)
+                self._update_progress("limit")
             except Exception:
                 self._write_die(email_addr, password)
                 self._update_progress("die")
@@ -1610,6 +1627,8 @@ class ImapChecker:
                         self.live_count += 1
                     elif cat == "noemail":
                         self.noemail_count += 1
+                    elif cat == "limit":
+                        self.limit_count += 1
                     elif cat == "die":
                         self.die_count += 1
                     elif cat == "unreg":

@@ -784,13 +784,14 @@ def job_status(job_id):
                 pass
 
         live_c = len(live_accs)
+        limit_c = _count_lines("limit.txt")
         die_c = _count_lines("die.txt")
         noemail_c = _count_lines("noemail.txt")
         unreg_c = _count_lines("unreg_accounts.txt") or _count_lines("unreg.txt")
         skipped_c = _count_lines("domain_skipped.txt")
         already_c = _count_lines("already.txt")
-        total_acc = meta.get("total_accounts", live_c + die_c + noemail_c + unreg_c + skipped_c + already_c)
-        checked = live_c + die_c + noemail_c + unreg_c + skipped_c + already_c
+        total_acc = meta.get("total_accounts", live_c + die_c + noemail_c + unreg_c + skipped_c + already_c + limit_c)
+        checked = live_c + die_c + noemail_c + unreg_c + skipped_c + already_c + limit_c
         pct = round((checked / total_acc * 100), 1) if total_acc > 0 else 100
 
         def generate_static():
@@ -803,6 +804,7 @@ def job_status(job_id):
                 "checked": checked,
                 "total": total_acc,
                 "live": live_c,
+                "limit": limit_c,
                 "die": die_c,
                 "noemail": noemail_c,
                 "unreg": unreg_c,
@@ -837,6 +839,7 @@ def download_file(job_id, file_type):
     allowed = {
         "live": "live.txt",
         "noemail": "noemail.txt",
+        "limit": "limit.txt",
         "die": "die.txt",
         "unreg": "unreg.txt",
         "unreg_accounts": "unreg_accounts.txt",
@@ -911,6 +914,9 @@ def resolve_unreg_job(job_id):
     unusable_domains = set()
 
     def _resolve(dom):
+        cfg = lookup_imap_config(dom)
+        if cfg:
+            return dom, cfg
         if is_unusable_domain(dom):
             return dom, None
         mx = query_mx(dom)
@@ -1254,6 +1260,7 @@ def list_jobs():
             "checked": progress.get("checked", 0),
             "total": progress.get("total", meta.get("total_accounts", 0)),
             "live": progress.get("live", 0),
+            "limit": progress.get("limit", 0),
             "die": progress.get("die", 0),
             "noemail": progress.get("noemail", 0),
             "unreg": progress.get("unreg", 0),
@@ -1297,14 +1304,15 @@ def list_jobs():
                 return 0
 
             live_c = count_live_file(os.path.join(jdir, "live.txt"))
+            limit_c = _lines("limit.txt")
             die_c = _lines("die.txt")
             noemail_c = _lines("noemail.txt")
             unreg_c = _lines("unreg_accounts.txt") or _lines("unreg.txt")
             skipped_c = _lines("domain_skipped.txt")
             already_c = _lines("already.txt")
             meta = mdata.get("meta", {})
-            total_acc = meta.get("total_accounts", live_c + die_c + noemail_c + unreg_c + skipped_c + already_c)
-            checked = live_c + die_c + noemail_c + unreg_c + skipped_c + already_c
+            total_acc = meta.get("total_accounts", live_c + die_c + noemail_c + unreg_c + skipped_c + already_c + limit_c)
+            checked = live_c + die_c + noemail_c + unreg_c + skipped_c + already_c + limit_c
             pct = round((checked / total_acc * 100), 1) if total_acc > 0 else 100
 
             try:
@@ -1321,6 +1329,7 @@ def list_jobs():
                 "checked": checked,
                 "total": total_acc,
                 "live": live_c,
+                "limit": limit_c,
                 "die": die_c,
                 "noemail": noemail_c,
                 "unreg": unreg_c,

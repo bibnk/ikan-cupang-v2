@@ -341,12 +341,13 @@ def connect_imap(email_address, password):
     """
     domain = email_address.split('@')[-1].lower()
 
-    # Cek domain skip list
-    if any(keyword in domain for keyword in DOMAINS_TO_SKIP_KEYWORDS):
-        return None, f"Domain {domain} ada di skip list (hotmail/outlook/yahoo/interia)."
-
-    # Get IMAP config (bawaan + cached success)
+    # Explicit operator skips remain authoritative; built-in skips are automatic.
+    from imap_engine import _load_skip_domains
+    if any(keyword in domain for keyword in _load_skip_domains()):
+        return None, f"Domain {domain} ada di skip list."
     cfg = get_imap_config(domain)
+    if not cfg and any(keyword in domain for keyword in DOMAINS_TO_SKIP_KEYWORDS):
+        return None, f"Domain {domain} ada di skip list (hotmail/outlook/yahoo/interia)."
 
     # Wildcard fallback untuk *.rr.com
     if not cfg and domain.endswith(".rr.com"):
@@ -367,6 +368,10 @@ def connect_imap(email_address, password):
                         pass
             mail.login(email_address, password)
             return mail, None
+        except TimeoutError:
+            return None, "Limit: timeout koneksi ke server IMAP. Coba lagi nanti."
+        except imaplib.IMAP4.error:
+            return None, "Login gagal: autentikasi ditolak."
         except Exception:
             # Config ada tapi gagal connect, lanjut ke auto-discover
             pass
@@ -392,7 +397,7 @@ def connect_imap(email_address, password):
         except imaplib.IMAP4.error as e:
             return None, f"Login gagal: {e}"
         except socket.timeout:
-            return None, "Timeout koneksi ke server IMAP."
+            return None, "Limit: timeout koneksi ke server IMAP. Coba lagi nanti."
         except Exception as e:
             return None, f"Koneksi gagal: {e}"
 
@@ -448,7 +453,9 @@ def _fetch_emails_pop3(cfg, email_address, password, senders=None, keywords=None
                 pop.quit()
             except Exception:
                 pass
-        return {"success": False, "error": f"Login gagal: {e}", "total_found": 0, "emails": []}
+        category = "limit" if isinstance(e, TimeoutError) else "die"
+        error = "Limit: timeout koneksi ke server POP3." if category == "limit" else "Login gagal."
+        return {"success": False, "category": category, "error": error, "total_found": 0, "emails": []}
 
     results = []
     matched_count = 0
